@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVA AI — Crisis Intelligence Platform</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- App CSS -->
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     TOP NAV
+     ═══════════════════════════════════ -->
+<nav class="topnav">
+  <div class="nav-brand">
+    SEVA<span class="brand-accent">AI</span>
+    <span class="nav-tagline">Crisis Intelligence</span>
+  </div>
+  <div class="nav-links">
+    <button class="nav-btn active" data-view="guest">🆘 Report Emergency</button>
+    <button class="nav-btn"        data-view="ngo">🗺 NGO Dashboard</button>
+    <button class="nav-btn"        data-view="volunteer">👤 Volunteer</button>
+  </div>
+  <div class="nav-status">
+    <span class="live-dot"></span>
+    <span id="nav-live-count">0 Active</span>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════
+     VIEW A — GUEST REPORTER
+     ═══════════════════════════════════ -->
+<section id="view-guest" class="view active">
+
+  <div class="guest-wrapper">
+    <!-- Left: Form -->
+    <div class="guest-card">
+      <div class="guest-header">
+        <div class="sos-icon">🆘</div>
+        <h1>Report an Emergency</h1>
+        <p class="guest-subtitle">No login required. Your request is tracked instantly.</p>
+      </div>
+
+      <form id="guest-form" autocomplete="off">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="guest-name">Your Name</label>
+            <input id="guest-name" type="text" placeholder="e.g. Priya Sharma" />
+          </div>
+          <div class="form-group">
+            <label for="guest-area">Area / Landmark</label>
+            <input id="guest-area" type="text" placeholder="e.g. Koramangala 5th Block" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="guest-msg">Describe your emergency</label>
+          <textarea
+            id="guest-msg"
+            rows="4"
+            placeholder="Describe what's happening — the more detail, the better. e.g. 'Water level rising, 4 people stuck on first floor, no food since morning.'"
+          ></textarea>
+        </div>
+
+        <!-- Voice input -->
+        <div class="voice-section">
+          <button type="button" id="voice-btn" class="voice-btn">
+            <span class="voice-icon">🎙</span>
+            <span class="voice-label">Hold to Speak</span>
+          </button>
+          <div class="voice-status" id="voice-status">Press and hold to record your emergency</div>
+          <div class="voice-transcript" id="voice-transcript"></div>
+        </div>
+
+        <!-- Location -->
+        <div class="form-group location-row">
+          <label>Your Location</label>
+          <div class="location-inner">
+            <button type="button" id="get-location-btn" class="loc-btn">
+              📍 Detect Location
+            </button>
+            <span id="location-display" class="loc-display">Not detected yet</span>
+            <input type="hidden" id="guest-lat" />
+            <input type="hidden" id="guest-lng" />
+          </div>
+        </div>
+
+        <button type="submit" class="submit-btn" id="guest-submit">
+          <span>🚨 Send Emergency Report</span>
+        </button>
+
+      </form>
+    </div>
+
+    <!-- Right: Confirmation (hidden until submit) -->
+    <div class="guest-confirm" id="guest-confirm">
+      <div class="confirm-icon">✅</div>
+      <h2>Request Tracked</h2>
+      <div class="confirm-id">ID: <span id="confirm-id-val">—</span></div>
+      <div class="confirm-priority">Priority: <span id="confirm-priority-val">—</span></div>
+      <div class="confirm-volunteer">Volunteer: <span id="confirm-vol-val">—</span></div>
+      <p class="confirm-note">
+        Help is on the way. Share this ID with family members to track status.
+      </p>
+      <button class="submit-btn" onclick="resetGuestForm()">Report Another</button>
+    </div>
+  </div>
+
+</section>
+
+<!-- ═══════════════════════════════════
+     VIEW B — NGO DASHBOARD
+     ═══════════════════════════════════ -->
+<section id="view-ngo" class="view">
+
+  <!-- Stats bar -->
+  <div class="stats-bar">
+    <div class="stat-chip">
+      <div class="stat-num" id="stat-total">0</div>
+      <div class="stat-lbl">Total</div>
+    </div>
+    <div class="stat-chip critical">
+      <div class="stat-num" id="stat-critical">0</div>
+      <div class="stat-lbl">Critical</div>
+    </div>
+    <div class="stat-chip high">
+      <div class="stat-num" id="stat-high">0</div>
+      <div class="stat-lbl">High</div>
+    </div>
+    <div class="stat-chip medium">
+      <div class="stat-num" id="stat-medium">0</div>
+      <div class="stat-lbl">Medium</div>
+    </div>
+    <div class="stat-chip resolved">
+      <div class="stat-num" id="stat-resolved">0</div>
+      <div class="stat-lbl">Resolved</div>
+    </div>
+    <div class="stat-chip volunteers">
+      <div class="stat-num" id="stat-volunteers">0</div>
+      <div class="stat-lbl">Active Volunteers</div>
+    </div>
+  </div>
+
+  <!-- Map + Sidebar layout -->
+  <div class="ngo-body">
+
+    <!-- Full-screen map -->
+    <div id="ngo-map" class="ngo-map"></div>
+
+    <!-- Sidebar -->
+    <aside class="ngo-sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Live Feed</span>
+        <span class="live-badge"><span class="live-dot sm"></span>Live</span>
+      </div>
+
+      <!-- Filter pills -->
+      <div class="filter-pills">
+        <button class="pill active" data-filter="all">All</button>
+        <button class="pill" data-filter="Critical">Critical</button>
+        <button class="pill" data-filter="High">High</button>
+        <button class="pill" data-filter="open">Open</button>
+      </div>
+
+      <div class="incident-list" id="incident-list">
+        <div class="empty-feed">No incidents yet.<br>Awaiting reports…</div>
+      </div>
+    </aside>
+
+    <!-- Incident detail modal (appears on map marker click) -->
+    <div class="incident-modal" id="incident-modal">
+      <div class="modal-header">
+        <span class="modal-priority-badge" id="modal-priority">—</span>
+        <span class="modal-id" id="modal-id">—</span>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-name" id="modal-name">—</div>
+      <div class="modal-ts" id="modal-ts">—</div>
+
+      <div class="modal-section-label">📝 Message</div>
+      <div class="modal-message" id="modal-message">—</div>
+
+      <div class="modal-section-label">🎙 Voice Transcript</div>
+      <div class="modal-transcript" id="modal-transcript">—</div>
+
+      <div class="modal-section-label">🤖 AI Analysis</div>
+      <div class="modal-ai-bar" id="modal-ai-bar">—</div>
+
+      <div class="modal-section-label">👤 Assign Volunteer</div>
+      <select id="modal-vol-select" class="modal-select">
+        <option value="">— Select volunteer —</option>
+      </select>
+      <button class="modal-assign-btn" id="modal-assign-btn">Assign</button>
+
+      <button class="modal-resolve-btn" id="modal-resolve-btn">✓ Mark as Resolved</button>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════
+     VIEW C — VOLUNTEER
+     ═══════════════════════════════════ -->
+<section id="view-volunteer" class="view">
+  <div class="vol-wrapper">
+
+    <!-- Task card (left) -->
+    <div class="vol-task-panel">
+      <div class="vol-panel-header">My Assigned Task</div>
+
+      <!-- No task state -->
+      <div id="vol-no-task" class="vol-no-task">
+        <div class="vol-no-task-icon">✓</div>
+        <p>No task assigned.</p>
+        <p class="muted">You're available and standing by.</p>
+      </div>
+
+      <!-- Active task card -->
+      <div id="vol-task-card" class="vol-task-card hidden">
+        <div class="task-priority-bar" id="task-priority-bar">CRITICAL</div>
+
+        <div class="task-section">
+          <div class="task-label">Victim</div>
+          <div class="task-val" id="task-name">—</div>
+        </div>
+        <div class="task-section">
+          <div class="task-label">Message</div>
+          <div class="task-val task-msg" id="task-msg">—</div>
+        </div>
+        <div class="task-section">
+          <div class="task-label">Voice Transcript</div>
+          <div class="task-val muted" id="task-transcript">—</div>
+        </div>
+        <div class="task-section">
+          <div class="task-label">Location</div>
+          <div class="task-val" id="task-loc">—</div>
+        </div>
+        <div class="task-section">
+          <div class="task-label">Incident ID</div>
+          <div class="task-val mono" id="task-id">—</div>
+        </div>
+        <div class="task-section">
+          <div class="task-label">AI Priority</div>
+          <div class="task-val" id="task-ai">—</div>
+        </div>
+
+        <div class="task-eta">
+          <span>📍 Distance:</span>
+          <span id="task-dist">Calculating…</span>
+        </div>
+
+        <button class="resolve-btn" id="vol-resolve-btn">
+          ✓ Mark as Resolved
+        </button>
+      </div>
+
+      <!-- Volunteer selector (demo: pick volunteer to simulate view) -->
+      <div class="vol-selector-panel">
+        <div class="task-label" style="margin-bottom:6px">Viewing as Volunteer</div>
+        <select id="vol-select" class="modal-select">
+          <option value="">— Select your volunteer ID —</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Route map (right) -->
+    <div class="vol-map-panel">
+      <div id="vol-map" class="vol-map"></div>
+      <div class="vol-map-legend">
+        <span class="legend-dot you"></span>Your Location &nbsp;
+        <span class="legend-dot target"></span>Incident
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── Scripts ─────────────────────────────── -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="/static/script.js"></script>
+
+</body>
+</html>
